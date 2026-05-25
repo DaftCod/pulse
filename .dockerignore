@@ -1,0 +1,12 @@
+**/.vs
+**/.idea
+**/*.user
+**/bin
+**/obj
+**/.git
+**/.gitignore
+**/.dockerignore
+frontend/node_modules
+frontend/dist
+docker-compose*.yml
+*.md

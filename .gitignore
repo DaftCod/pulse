@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.csproj.user
+.idea/
+
+# EF migrations that are generated, not to be tracked until first real migration
+# (uncomment below if you want to keep them)
+# Migrations/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+
+# Docker
+.env
+
+# OS
+.DS_Store
+Thumbs.db

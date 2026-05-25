@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pulse
+      POSTGRES_PASSWORD: pulse
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulse"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  shortener-api:
+    build:
+      context: .
+      dockerfile: src/ShortenerApi/Dockerfile
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=pulse_shortener;Username=pulse;Password=pulse
+      - RabbitMq__Host=rabbitmq
+      - ASPNETCORE_URLS=http://+:5000
+    ports:
+      - "5010:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: src/AnalyticsService/Dockerfile
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=pulse_analytics;Username=pulse;Password=pulse
+      - RabbitMq__Host=rabbitmq
+      - ASPNETCORE_URLS=http://+:5001
+    ports:
+      - "5011:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:5000
+      - ReverseProxy__Clusters__shortener-cluster__Destinations__shortener-api__Address=http://shortener-api:5000
+      - ReverseProxy__Clusters__analytics-cluster__Destinations__analytics-service__Address=http://analytics-service:5001
+    ports:
+      - "8080:5000"
+    depends_on:
+      - shortener-api
+      - analytics-service
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+
+volumes:
+  postgres_data:
